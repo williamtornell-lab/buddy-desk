@@ -445,6 +445,10 @@
     out.ts = snap.ts;
     out.live_ts = snap.ts;
     if (snap.cmd_ack) out.cmd_ack = snap.cmd_ack;
+    if (snap.desk_settings && typeof snap.desk_settings === "object") {
+      var prevDs = (s && s.desk_settings && typeof s.desk_settings === "object") ? s.desk_settings : {};
+      out.desk_settings = Object.assign({}, prevDs, snap.desk_settings);
+    }
     if (snap.agents && out.agents && typeof out.agents === "object") {
       var ag = {};
       Object.keys(out.agents).forEach(function (k) { ag[k] = out.agents[k]; });

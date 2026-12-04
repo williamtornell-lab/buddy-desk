@@ -1485,8 +1485,11 @@
     let acked = false;
     if (window.BuddyLive && typeof BuddyLive.sendCmdReliable === "function") {
       try {
-        const sellWait = String(body || "").toLowerCase().indexOf("sell:") === 0;
-        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: sellWait ? 45000 : 5000, attempts: sellWait ? 2 : 4 });
+        const lowBody = String(body || "").toLowerCase();
+        const sellWait = lowBody.indexOf("sell:") === 0;
+        const deskWait = lowBody.indexOf("desk:") === 0 || lowBody.indexOf("desk ") === 0;
+        const longWait = sellWait || deskWait;
+        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: longWait ? 45000 : 5000, attempts: longWait ? 2 : 4 });
         mqttOk = !!(res && res.ok);
         cid = res && res.cid;
         if (res && res.ack) lastPostAck = res.ack;
@@ -1526,7 +1529,9 @@
     return acked || mqttOk || ntfyOk;
     })();
     try {
-      return await withTimeout(work, String(body || "").toLowerCase().indexOf("sell:") === 0 ? 100000 : 7000, "timeout");
+      const lowBody = String(body || "").toLowerCase();
+      const longWait = lowBody.indexOf("sell:") === 0 || lowBody.indexOf("desk:") === 0 || lowBody.indexOf("desk ") === 0;
+      return await withTimeout(work, longWait ? 100000 : 7000, "timeout");
     } catch (err) {
       if (String(err && err.message || err).indexOf("timeout") >= 0) {
         showToast("No reply — try again", false);
