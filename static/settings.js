@@ -41,7 +41,7 @@
     var p = pend[key];
     if (p && (p.on === on || Date.now() - p.at > 20000)) { delete pend[key]; p = null; }
     var shown = p ? p.on : on;
-    var subTxt = p ? "Sending…" : sub;
+    var subTxt = p ? (p.acked ? "Confirmed" : "Sending…") : sub;
     return '<div class="set-row"><div class="set-txt"><span class="set-name">' + esc(label) + "</span>" +
       (subTxt ? '<span class="set-sub">' + esc(subTxt) + "</span>" : "") + "</div>" + (extra || "") +
       '<button type="button" class="cr-switch' + (shown ? " on" : "") + (p ? " busy" : "") + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(label) + '"' +
@@ -453,5 +453,5 @@
     return false;
   }
 
-  root.BuddySettings = { clearPending: function () { pend = {}; }, render: render, onClick: onClick, onInput: onInput, hooks: hooks, renderHomePreset: renderHomePreset, onHomeClick: onHomeClick };
+  root.BuddySettings = { clearPending: function () { pend = {}; }, ackPending: function (ok) { Object.keys(pend).forEach(function (k) { if (ok === false) delete pend[k]; else pend[k].acked = true; }); }, render: render, onClick: onClick, onInput: onInput, hooks: hooks, renderHomePreset: renderHomePreset, onHomeClick: onHomeClick };
 })(typeof window !== "undefined" ? window : globalThis);

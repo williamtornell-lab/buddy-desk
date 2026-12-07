@@ -32,8 +32,8 @@
     var ds = s.desk_settings || {};
     var on = !ds.paused;
     if (pend) {
-      if (pend.on === on || Date.now() - pend.at > 90000) pend = null;
-      else return { on: pend.on, busy: true };
+      if (pend.on === on || Date.now() - pend.at > 20000) pend = null;
+      else return { on: pend.on, busy: !pend.acked };
     }
     return { on: on, busy: false };
   }
@@ -156,5 +156,5 @@
     return true;
   }
 
-  root.BuddySession = { hooks: hooks, render: render, onClick: onClick };
+  root.BuddySession = { ackPending: function (ok) { if (!pend) return; if (ok === false) pend = null; else pend.acked = true; }, clearPending: function () { pend = null; }, hooks: hooks, render: render, onClick: onClick };
 })(window);

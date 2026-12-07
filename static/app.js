@@ -1613,12 +1613,18 @@
         /* v91: never a silent or stuck "Sending…": say what happened and drop the optimistic state */
         if (failed && !sent) {
           if (window.BuddySettings && BuddySettings.clearPending) BuddySettings.clearPending();
+          if (window.BuddySession && BuddySession.clearPending) BuddySession.clearPending();
           showToast("⚠️ Desk did not answer · nothing changed · tap again", false);
           if (state.data) render();
           loadSoon(300);
           return;
         }
         if (sent && !lastPostAcked) showToast("Sent · waiting for the desk to confirm", false);
+        if (sent && lastPostAcked) {
+          const okAck = !(lastPostAck && lastPostAck.ok === false);
+          if (window.BuddySession && BuddySession.ackPending) BuddySession.ackPending(okAck);
+          if (window.BuddySettings && BuddySettings.ackPending) BuddySettings.ackPending(okAck);
+        }
         if (sent && state.data) render();
         if (sent) loadSoon(1200);
         return;
@@ -2751,7 +2757,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v91"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v92"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });
       BuddySettings.hooks.openKeys = () => {
