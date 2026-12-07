@@ -161,7 +161,7 @@
     var host = $("#presetSeg");
     if (!host || !s) return;
     host.className = "preset-seg";
-    host.innerHTML = presetButtons(s);
+    __put(host, presetButtons(s));
   }
   function askPreset(id, s) {
     if ((s.scan_preset || "fresh") === id) return;
@@ -287,10 +287,15 @@
     // App info
     var lm = ds.last_msg;
     html += card("App",
-      '<div class="set-row"><div class="set-txt"><span class="set-name">Live feed</span></div><span class="set-val">' + esc(hooks.liveText ? hooks.liveText() : "—") + "</span></div>" +
+      '<div class="set-row"><div class="set-txt"><span class="set-name">Live feed</span></div><span class="set-val" id="setLiveText"></span></div>' +
       (lm && lm.msg ? '<div class="set-row"><div class="set-txt"><span class="set-name">Last change</span><span class="set-sub' + (lm.ok ? "" : " bad") + '">' + esc(lm.msg) + "</span></div></div>" : "") +
       '<div class="set-row"><div class="set-txt"><span class="set-name">Version</span></div><span class="set-val">' + esc(hooks.version) + "</span></div>");
-    host.innerHTML = html;
+    __put(host, html);
+    /* v89: the ticking live-feed text is the only part that changes every second;
+       update it alone so the Settings buttons are not rebuilt under your finger. */
+    var lt = document.getElementById("setLiveText");
+    var ltv = hooks.liveText ? hooks.liveText() : "—";
+    if (lt && lt.textContent !== ltv) lt.textContent = ltv;
   }
 
   function specOf(ds, id) {
@@ -336,8 +341,8 @@
         desk: on ? "New PAPER buys start again in the active mode, copy and sub-bots." : "Stops NEW buys only. Open trades keep being managed and exited.",
         learn: on ? "The learner reviews closed paper trades every 10 min and may loosen Fresh entry filters (no 20% cap). It never changes REAL dollar limits, mint/freeze, honeypot, or sellability." : "No more automatic paper tweaks. Lessons stay visible."
       };
-      ask({ title: titles[key] || ((on ? "Turn on " : "Turn off ") + key.split(":")[1] + " alerts?"),
-        body: bodies[key] || "Telegram " + key.split(":")[1] + " alerts " + (on ? "on." : "off."), ok: on ? "Turn on" : "Turn off",
+      ask({ title: titles[key] || ((on ? "Turn on " : "Turn off ") + key.split(":")[1].replace(/s$/, "") + " alerts?"),
+        body: bodies[key] || "Telegram " + key.split(":")[1].replace(/s$/, "") + " alerts " + (on ? "on: one message per trade." : "off."), ok: on ? "Turn on" : "Turn off",
         cmds: [cmd], toast: "Sent", after: function () { pend[key] = { on: on, at: Date.now() }; } });
       return true;
     }

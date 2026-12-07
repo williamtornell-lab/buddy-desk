@@ -1,0 +1,71 @@
+/* Buddy v89 polish layer. Same layout, colours and black look; loaded after app.css.
+   Only refinements: crisper type, steady numbers, press feedback, softer cards,
+   better long-text handling, lighter rendering of long lists. */
+
+html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: "cv11", "ss01", "ss03"; }
+
+/* Numbers never jitter while they tick every second */
+#bal, #copyBal, #pnlUsd, #pnlPct, #copyPnlUsd, #copyPnlPct, #multX, #copyMultX,
+#stats, #openCount, #realized, .oc-total, .ps-pnl, .ps-stats, .stat, .pipe-chip, .lg-time,
+.copy-stat, .cpw-row, #updated, .mult-pill { font-variant-numeric: tabular-nums; }
+#bal, #copyBal { letter-spacing: -0.035em; }
+
+/* Press feedback + smooth state changes on every control */
+button, [role="switch"], .textlink, .more-btn, .set-btn, .restart-btn, a.fomo-account {
+  transition: transform .12s ease, background-color .2s ease, color .2s ease, opacity .2s ease, box-shadow .2s ease, border-color .2s ease;
+  touch-action: manipulation;
+}
+button:active:not(:disabled), [role="switch"]:active, .textlink:active { transform: scale(.965); }
+button:disabled, button[aria-disabled="true"] { cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, [role="switch"]:focus-visible {
+  outline: 2px solid var(--purple-soft); outline-offset: 2px; border-radius: 10px;
+}
+.cr-knob { transition: transform .22s cubic-bezier(.3, .7, .2, 1), background-color .2s ease; }
+
+/* Segmented controls and range chips: clearer selected state */
+.spark-ranges button.on, #chartRanges button.on, [data-tf].on, [data-cview].on {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset;
+}
+.mode-btn.on, .app-switch-btn.on { box-shadow: 0 6px 18px var(--purple-glow); }
+#viewCopy.on { box-shadow: 0 6px 18px rgba(14, 116, 144, .35); }
+
+/* Cards: a hair of depth on the black, same shapes */
+.sheet, .card, .dash, .agent-card, .copy-card, .set-card {
+  border-color: rgba(255, 255, 255, .075);
+}
+.tab section + section, .copy-tab section + section { margin-top: 4px; }
+
+/* Bottom bars: glassier, with the active tab easier to see */
+.tabbar, .copy-tabbar {
+  background: rgba(8, 8, 10, .78) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+}
+.tabbar button[aria-selected="true"], .copy-tabbar button[aria-selected="true"] { color: var(--text); }
+.tabbar button[aria-selected="true"] svg { filter: drop-shadow(0 0 6px var(--purple-glow)); }
+
+/* Toast: readable over any content */
+#app.desk-v76 .toast, .toast {
+  -webkit-backdrop-filter: blur(16px) !important; backdrop-filter: blur(16px) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .55) !important;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+}
+
+/* Long text: wrap or ellipsis instead of running off the screen */
+.kicker, #copyKicker, .cr-sub, .pipe-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#copyRoot h2, #copyRoot h3, .copy-status, .copy-head { overflow-wrap: anywhere; }
+.mult-pill:empty, #copyMultPill b:empty { display: none; }
+
+/* Long lists: let the browser skip off-screen rows (Activity has 100+ rows) */
+#activityFeed > *, #copyClosed > * { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+/* Smoother scrolling feel */
+main, #copyRoot { overscroll-behavior-y: contain; }
+img { -webkit-user-drag: none; }
+.coin-logo img, .pipe-logo img { object-fit: cover; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

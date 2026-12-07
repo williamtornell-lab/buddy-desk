@@ -7,6 +7,8 @@
   "use strict";
   var hooks = { confirm: null };
   var pend = null; // {on, at}
+  /* v89: phone's own time zone (was hard-coded Stockholm). */
+  var TZ = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } })();
 
   function $(s) { return document.querySelector(s); }
   function esc(s) {
@@ -17,7 +19,7 @@
   function num(v) { var n = Number(v); return v == null || v === "" || !Number.isFinite(n) ? null : n; }
   function hm(ts) {
     var t = num(ts); if (t == null) return "";
-    return new Date(t * 1000).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+    return new Date(t * 1000).toLocaleString("sv-SE", { timeZone: TZ, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   }
   function usd(v) {
     var n = num(v); if (n == null) return "—";
@@ -68,8 +70,8 @@
   function dayTime(ts) {
     var t = num(ts); if (t == null) return "";
     var d = new Date(t * 1000);
-    var day = d.toLocaleDateString("en-GB", { timeZone: "Europe/Stockholm", weekday: "short", day: "numeric", month: "short" });
-    var tm = d.toLocaleTimeString("en-GB", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", hour12: false });
+    var day = d.toLocaleDateString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
+    var tm = d.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
     return day + " · " + tm;
   }
   function pct(v) {
@@ -85,11 +87,11 @@
     $("#sessionsTitle").textContent = "Sessions";
     $("#sessionsMeta").textContent = rows.length ? rows.length + (rows.length === 1 ? " session" : " sessions") : "";
     if (!rows.length) {
-      host.innerHTML = '<p class="quiet">No sessions yet. Each time the desk is on it shows up here.</p>';
+      __put(host, '<p class="quiet">No sessions yet. Each time the desk is on it shows up here.</p>');
       return;
     }
     host.className = "ss-grid";
-    host.innerHTML = rows.map(function (r) {
+    __put(host, rows.map(function (r) {
       var p = num(r.pnl_usd) || 0;
       var tone = p > 0.004 ? "up" : p < -0.004 ? "down" : "flat";
       var secs = r.running ? Math.max(num(r.duration_s) || 0, now - (num(r.start) || now)) : num(r.duration_s);
@@ -100,7 +102,7 @@
         (r.running ? '<span class="ss-run">Running</span>' : "") + "</div>" +
         '<div class="ss-pnl"><b>' + esc(usd(p)) + "</b><span" + basis + ">" + esc(pct(r.pnl_pct)) + "</span></div>" +
         '<div class="ss-sub">' + esc(dur(secs)) + " on · " + n + (n === 1 ? " trade" : " trades") + "</div></div>";
-    }).join("");
+    }).join(""));
   }
 
   function renderPast(s) {
@@ -116,10 +118,10 @@
     card.hidden = false;
     $("#sessionsMeta").textContent = rows.length ? rows.length + " saved" : "";
     if (!rows.length) {
-      host.innerHTML = '<p class="quiet">No past sessions yet. Turning the desk off saves the current session here and restarts the Desk counters.</p>';
+      __put(host, '<p class="quiet">No past sessions yet. Turning the desk off saves the current session here and restarts the Desk counters.</p>');
       return;
     }
-    host.innerHTML = rows.map(function (r) {
+    __put(host, rows.map(function (r) {
       var p = num(r.pnl_usd);
       var tone = p == null ? "flat" : p > 0 ? "up" : p < 0 ? "down" : "flat";
       var when = (r.started_local || hm(r.started_at)) + " → " + (r.ended_local || hm(r.ended_at));
@@ -127,7 +129,7 @@
         '<div class="ps-stats">' + (num(r.scanned) || 0) + " scanned · " + (num(r.buys) || 0) + " buys · " + (num(r.sells) || 0) + " sells · " +
         (num(r.wins) || 0) + "W/" + (num(r.losses) || 0) + "L · " + (num(r.killed) || 0) + " killed</div>" +
         '<div class="ps-pnl ' + tone + '">' + esc(usd(p)) + "</div></div>";
-    }).join("");
+    }).join(""));
   }
 
   function render(s) {

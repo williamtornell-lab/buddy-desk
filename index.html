@@ -16,8 +16,27 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <title>Buddy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="preconnect" href="https://public.cloud.shiftr.io" crossorigin/>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin/>
+<link rel="preconnect" href="https://cdn.dexscreener.com"/>
+<script>
+/* v89: DexScreener CMS logos default to 800x800 q95 (60-300KB each). Ask for a 128px thumb (~4KB). */
+/* v89: write markup only when it changed, so 1s re-renders never replace a button mid-tap. */
+window.__put = function (el, html) {
+  if (!el) return;
+  html = String(html == null ? "" : html);
+  if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
+};
+window.buddyThumb = function (u) {
+  u = String(u || "");
+  if (u.indexOf("cdn.dexscreener.com/cms/images/") < 0) return u;
+  return u.split("?")[0] + "?width=128&height=128&quality=80&format=auto";
+};
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/>
 <link rel="stylesheet" href="static/app.css?v=87"/>
+<link rel="stylesheet" href="static/polish.css?v=89"/>
 </head>
 <body>
 <div id="splash" class="splash" role="status" aria-live="polite" aria-label="Loading Buddy">
@@ -440,15 +459,15 @@
 <script src="static/lwc-4.2.3.js"></script>
 <script src="static/marks.js?v=3"></script>
 <script src="static/dexchart.js?v=3"></script>
-<script src="static/styles.js?v=7"></script>
-<script src="static/spark.js?v=83"></script>
-<script src="static/dash.js?v=83b"></script>
-<script src="static/live.js?v=83e"></script>
-<script src="static/copy.js?v=5"></script>
-<script src="static/adaptive.js?v=1"></script>
-<script src="static/settings.js?v=78"></script>
-<script src="static/session.js?v=8"></script>
-<script src="static/copy_app.js?v=87"></script>
-  <script src="static/app.js?v=88"></script>
+<script src="static/styles.js?v=89"></script>
+<script src="static/spark.js?v=89"></script>
+<script src="static/dash.js?v=89"></script>
+<script src="static/live.js?v=89"></script>
+<script src="static/copy.js?v=89"></script>
+<script src="static/adaptive.js?v=89"></script>
+<script src="static/settings.js?v=89"></script>
+<script src="static/session.js?v=89"></script>
+<script src="static/copy_app.js?v=89"></script>
+  <script src="static/app.js?v=89"></script>
 </body>
 </html>

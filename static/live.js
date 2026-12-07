@@ -445,6 +445,8 @@
     out.ts = snap.ts;
     out.live_ts = snap.ts;
     if (snap.cmd_ack) out.cmd_ack = snap.cmd_ack;
+    /* v89: Copy tab block now rides the live channel (was only in the 60s file). */
+    if (snap.wallet_copy && typeof snap.wallet_copy === "object") out.wallet_copy = snap.wallet_copy;
     if (snap.desk_settings && typeof snap.desk_settings === "object") {
       var prevDs = (s && s.desk_settings && typeof s.desk_settings === "object") ? s.desk_settings : {};
       out.desk_settings = Object.assign({}, prevDs, snap.desk_settings);

@@ -167,7 +167,18 @@
     return Math.round(s / 86400) + "d";
   }
 
-  const CLOCK_TZ = "Europe/Stockholm";
+  /* v89: only touch the DOM when the markup really changed (cuts ~200 DOM mutations/s). */
+  function setHtml(el, html) {
+    if (!el) return;
+    if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
+  }
+  function setText(el, t) {
+    if (el && el.textContent !== t) el.textContent = t;
+  }
+  /* v89: show times in the phone's own zone (William travels; was hard-coded Stockholm). */
+  const CLOCK_TZ = (function () {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; }
+  })();
   function clock(ts, withSeconds) {
     const t = toUnix(ts);
     if (t == null) return "";
@@ -485,7 +496,7 @@
       // Europe/Stockholm, UTC+1 in winter / +2 in summer; use the snapshot if it has a tz later.
       const d = new Date(now.getTime());
       // Midnight Stockholm: offset +1 or +2 from UTC. The server already prefers day_start_usd.
-      const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+      const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: CLOCK_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
       return ymd;
     })();
     let first = null;
@@ -493,7 +504,7 @@
       const ts = toUnix(p && (p.ts != null ? p.ts : p.t));
       const bal = num(p && (p.balance != null ? p.balance : (p.equity != null ? p.equity : p.v)));
       if (ts == null || bal == null || bal <= 0.01) return;
-      const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts * 1000));
+      const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: CLOCK_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts * 1000));
       if (ymd === startOfDay && first == null) first = bal;
     });
     return first;
@@ -929,15 +940,16 @@
   function pickImageUrl(obj) {
     if (!obj || typeof obj !== "object") return "";
     const raw = obj.imageUrl || obj.image || obj.logo || "";
-    return raw ? String(raw) : "";
+    return raw ? thumbUrl(String(raw)) : "";
   }
+  function thumbUrl(u) { return window.buddyThumb ? window.buddyThumb(u) : u; }
 
   function coinLogoHtml(mint, symbol, name, extraClass, imageUrl) {
     const letter = logoLetter(symbol, name);
     const cls = "coin-logo" + (extraClass ? " " + extraClass : "");
     const mark = '<span class="logo-mark" aria-hidden="true">' + esc(letter) + "</span>";
     const m = mint ? String(mint) : "";
-    let src = imageUrl ? String(imageUrl) : "";
+    let src = imageUrl ? thumbUrl(String(imageUrl)) : "";
     if (!src && m && logoCache.has(m)) {
       const cached = logoCache.get(m);
       if (cached) src = cached;
@@ -988,8 +1000,9 @@
           if (info && info.imageUrl) { url = String(info.imageUrl); break; }
         }
         if (!url && data && data.info && data.info.imageUrl) url = String(data.info.imageUrl);
-        logoCache.set(mint, url || "");
-        return url || "";
+        url = url ? thumbUrl(url) : "";
+        logoCache.set(mint, url);
+        return url;
       })
       .catch(() => {
         logoCache.set(mint, "");
@@ -1478,6 +1491,12 @@
       return false;
     }
     showToast("Sending…", false);
+    /* v89: restart:everything is run by the restart listener and kills the live feed, so no
+       ack can come back in time. A broker-confirmed publish is the success signal. */
+    if (/^restart:(everything|hard)$/i.test(String(body || "").trim()) && window.BuddyLive && BuddyLive.sendCmd) {
+      const res = await BuddyLive.sendCmd(body, toastMeta || {});
+      if (res && res.ok) { showToast("Restart sent · desk back in about a minute", false); lastPostAcked = true; return true; }
+    }
     const work = (async () => {
     let cid = null;
     let mqttOk = false;
@@ -1489,7 +1508,9 @@
         const sellWait = lowBody.indexOf("sell:") === 0;
         const deskWait = lowBody.indexOf("desk:") === 0 || lowBody.indexOf("desk ") === 0;
         const longWait = sellWait || deskWait;
-        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: longWait ? 45000 : 5000, attempts: longWait ? 2 : 4 });
+        /* v89: agent restarts ack after the agent is respawned (a few seconds) */
+        const midWait = lowBody.indexOf("restart:") === 0;
+        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: longWait ? 45000 : (midWait ? 9000 : 5000), attempts: longWait ? 2 : (midWait ? 2 : 4) });
         mqttOk = !!(res && res.ok);
         cid = res && res.cid;
         if (res && res.ack) lastPostAck = res.ack;
@@ -1531,7 +1552,9 @@
     try {
       const lowBody = String(body || "").toLowerCase();
       const longWait = lowBody.indexOf("sell:") === 0 || lowBody.indexOf("desk:") === 0 || lowBody.indexOf("desk ") === 0;
-      return await withTimeout(work, longWait ? 100000 : 7000, "timeout");
+      const midWait = lowBody.indexOf("restart:") === 0;
+      /* v89: other commands get 22s (was 7s): 4 tries × 5s ack wait never fit in 7s */
+      return await withTimeout(work, longWait ? 100000 : (midWait ? 25000 : 22000), "timeout");
     } catch (err) {
       if (String(err && err.message || err).indexOf("timeout") >= 0) {
         showToast("No reply — try again", false);
@@ -1572,7 +1595,7 @@
           if ((action.cmds || []).length > 1) await new Promise((r) => setTimeout(r, 350));
         }
         if (sent && state.data) render();
-        if (sent) window.setTimeout(load, 1200);
+        if (sent) loadSoon(1200);
         return;
       }
       if (action.type === "style") {
@@ -1583,7 +1606,7 @@
           BuddyStyles.markPending(name);
           showToast((action.label || name) + " sent · new trades only", false);
           if (state.data) render();
-          window.setTimeout(load, 1500);
+          loadSoon(1500);
         }
         return;
       }
@@ -1593,7 +1616,7 @@
           if (window.BuddyStyles && BuddyStyles.markSubPending) BuddyStyles.markSubPending(action.sub, action.on);
           showToast((action.sub === "quick" ? "Quick" : action.sub === "runner" ? "Runner" : action.sub === "moonshot" ? "Moonshot" : action.sub) + (action.on ? " on" : " off"), false);
           if (state.data) render();
-          window.setTimeout(load, 1500);
+          loadSoon(1500);
         }
         return;
       }
@@ -1603,7 +1626,7 @@
           if (window.BuddyCopy) BuddyCopy.markPending(action.on);
           showToast(action.on ? "Copy trading on · PAPER" : "Copy trading off", false);
           if (state.data) render();
-          window.setTimeout(load, 1500);
+          loadSoon(1500);
         }
         return;
       }
@@ -1628,7 +1651,7 @@
           // Sent but no ack yet: keep the card hidden; the next snapshot confirms the close.
           showToast("Sell sent · waiting for desk", false);
           if (state.data) render();
-          window.setTimeout(load, 5000);
+          loadSoon(5000);
           return;
         }
         if (!ok || ackFail) {
@@ -1641,14 +1664,14 @@
           markSoldKeys(key);
           if (already) showToast("Already sold", false);
           if (state.data) render();
-          window.setTimeout(load, 800);
+          loadSoon(1200);
         }
         return;
       }
       const ok = await postDesk("reset:" + action.amount);
       if (ok) {
         showToast("Reset sent", false);
-        window.setTimeout(load, 1500);
+        loadSoon(1500);
       }
     } catch (err) {
       if (action && action.type === "sell" && action.mint) {
@@ -1694,7 +1717,7 @@
         state.data.mode_label = heldMode === "LIVE" ? "REAL" : "PAPER";
         render();
       }
-      window.setTimeout(load, 800);
+      loadSoon(1200);
     } catch (err) {
       showErr("Could not switch mode");
       if (state.data) syncModeSwitch(effectiveMode(state.data).live ? "real" : "paper");
@@ -2002,9 +2025,32 @@
     applyFomoAccount();
   }
 
+  /* v89: one render per animation frame at most, and live ticks at most ~1/s.
+     Before, every MQTT tick rendered AND the 1s timer rendered again (2+ full renders/s). */
+  let renderQueued = false;
+  let lastRenderAt = 0;
+  function scheduleRender(minGapMs) {
+    if (renderQueued) return;
+    renderQueued = true;
+    const gap = minGapMs == null ? 850 : minGapMs;
+    const wait = Math.max(0, gap - (Date.now() - lastRenderAt));
+    window.setTimeout(() => {
+      const go = () => { renderQueued = false; if (state.data) render(); };
+      if (document.visibilityState === "hidden") { renderQueued = false; return; }
+      if (window.requestAnimationFrame) window.requestAnimationFrame(go); else go();
+    }, wait);
+  }
+  /* v89: one full-state refetch per burst of commands (was one ~470KB fetch per ack). */
+  let loadSoonTimer = 0;
+  function loadSoon(ms) {
+    window.clearTimeout(loadSoonTimer);
+    loadSoonTimer = window.setTimeout(() => { state._lastFullLoad = Date.now(); load(); }, ms || 1500);
+  }
+  window.__buddyLoadSoon = loadSoon;
   function render() {
     const s = state.data;
     if (!s) return;
+    lastRenderAt = Date.now();
     try {
       renderDesk(s);
       showErr("");
@@ -2253,7 +2299,7 @@
     document.querySelectorAll("#chartRanges [data-range]").forEach((b) => {
       b.classList.toggle("on", b.dataset.range === rangeKey);
     });
-    $("#chartSpan").textContent = rangeTitle(rangeKey, points, equity.synthetic);
+    setText($("#chartSpan"), rangeTitle(rangeKey, points, equity.synthetic));
     if (equity.synthetic) {
       $("#chartCaption").textContent = live
         ? (rPerf.bal != null ? ("Hot wallet at " + money(rPerf.bal) + ".") : "No wallet history yet.")
@@ -2278,13 +2324,13 @@
     if (live) {
       const openN = (s.real && s.real.open) || (opensForMode(s, [], true).length) || 0;
       const exp = num((s.real || {}).exposure_usd);
-      $("#stats").innerHTML =
+      setHtml($("#stats"),
         stat("Wallet", rPerf.bal != null ? money(rPerf.bal) : "—") +
         stat("Open", exp != null ? money(exp) : String(openN)) +
-        stat("Today", rPerf.usd != null ? signedMoney(rPerf.usd) : "—");
+        stat("Today", rPerf.usd != null ? signedMoney(rPerf.usd) : "—"));
     } else {
-      $("#stats").innerHTML =
-        stat("Free", money(freeSum)) + stat("Open", money(openSum)) + stat("Start", paperPerf.known ? money(paperPerf.start) : "—");
+      setHtml($("#stats"),
+        stat("Free", money(freeSum)) + stat("Open", money(openSum)) + stat("Start", paperPerf.known ? money(paperPerf.start) : "—"));
     }
 
     const waiting = (Array.isArray(s.waiting) ? s.waiting.slice() : []).filter(function (w) {
@@ -2303,9 +2349,9 @@
     if (waitBlock) waitBlock.hidden = false;
     if (waitCount) waitCount.textContent = waiting.length ? String(waiting.length) : "";
     if (waitEl) {
-      waitEl.innerHTML = waiting.length
+      setHtml(waitEl, waiting.length
         ? waiting.map(waitingRow).join("")
-        : emptyTrades({ title: "Waiting room empty", body: "Coins close to passing filters, and entries waiting for a pullback, land here." });
+        : emptyTrades({ title: "Waiting room empty", body: "Coins close to passing filters, and entries waiting for a pullback, land here." }));
     }
 
     state.trades = tradesOf(s);
@@ -2326,10 +2372,10 @@
       ? "No agent heartbeats"
       : (problems.length ? problems.slice(0, 2).join(" · ") : names.length + " agents live");
     $("#healthDot").className = "dot " + healthTone;
-    $("#healthText").textContent = healthText;
+    setText($("#healthText"), healthText);
     $("#healthText").className = healthTone === "ok" ? "up" : healthTone === "bad" ? "down" : "";
 
-    $("#openCount").textContent = opens.length ? String(opens.length) : "";
+    if (!$("#openMarks")) setText($("#openCount"), opens.length ? String(opens.length) : "");
     const openMarks = $("#openMarks");
     if (openMarks) {
       let valueSum = 0;
@@ -2349,18 +2395,18 @@
         }
       });
       // Total lives in the section header now (no stray line above the card).
-      openMarks.textContent = "";
+      if (openMarks.textContent) openMarks.textContent = "";
       openMarks.hidden = true;
       const sum = opens.length ? openSummaryText(valueSum, valueN, pnlSum, pnlN, unknown) : "";
-      $("#openCount").innerHTML = opens.length
+      setHtml($("#openCount"), opens.length
         ? (sum ? '<span class="oc-total ' + (pnlN ? toneOf(pnlSum) : "flat") + '">' + esc(sum) + "</span> · " : "") + esc(String(opens.length))
-        : "";
+        : "");
     }
-    $("#positions").innerHTML = opens.length
+    setHtml($("#positions"), opens.length
       ? opens.map((t) => tradeButton(t, rowIndex(t), "open")).join("")
       : emptyTrades(live
         ? { title: "No open holdings", body: "When a real buy fills it shows up here." }
-        : { title: "No open positions", body: "When Buddy takes a paper entry it shows up here." });
+        : { title: "No open positions", body: "When Buddy takes a paper entry it shows up here." }));
 
     const filledClosed = closed.filter((t) => !isFailedTrade(t));
     const realized = filledClosed.reduce((sum, t) => sum + (t.pnl_usd || 0), 0);
@@ -2368,34 +2414,34 @@
     const realizedEl = $("#realized");
     if (realizedKnown) {
       realizedEl.hidden = false;
-      realizedEl.innerHTML = "Realized <span class=\"" + toneOf(realized) + "\">" + esc(signedMoney(realized)) + "</span> across " +
-        filledClosed.length + (filledClosed.length === 1 ? " close" : " closes");
+      setHtml(realizedEl, "Realized <span class=\"" + toneOf(realized) + "\">" + esc(signedMoney(realized)) + "</span> across " +
+        filledClosed.length + (filledClosed.length === 1 ? " close" : " closes"));
     } else {
       realizedEl.hidden = true;
-      realizedEl.textContent = "";
+      setHtml(realizedEl, "");
     }
     const homeClosed = closed.slice(0, 4);
     $("#seeTrades").hidden = closed.length <= 4;
-    $("#homeTrades").innerHTML = homeClosed.length
+    setHtml($("#homeTrades"), homeClosed.length
       ? homeClosed.map((t) => tradeButton(t, rowIndex(t))).join("")
       : emptyTrades({
         title: "No trades yet",
         body: "Coins Buddy buys and sells will show up here with dollar and percent P&L."
-      });
+      }));
 
     const activity = activityOf(s);
     activity.sort((a, b) => (toUnix(b.ts) || 0) - (toUnix(a.ts) || 0));
     const homeTape = activity.slice(0, 4);
     $("#seeActivity").hidden = activity.length <= 4;
-    $("#homeActivity").innerHTML = homeTape.length
+    setHtml($("#homeActivity"), homeTape.length
       ? homeTape.map(activityRow).join("")
       : emptyTrades(live
         ? { title: "No activity yet", body: "Real buys and sells will show here with dollar and percent P&L." }
-        : { title: "No activity yet", body: "Scanner finds, waits, and exits will show on the tape." });
+        : { title: "No activity yet", body: "Scanner finds, waits, and exits will show on the tape." }));
 
     const tradeCap = state.tradeLimit || 100;
     const actCap = state.activityLimit || 100;
-    const tradesHtml = state.trades.length
+    const tradesHtmlOf = () => state.trades.length
       ? groupedTrades(state.trades, rowIndex, tradeCap)
       : emptyTrades({
         title: "No trades yet",
@@ -2408,10 +2454,10 @@
       if (state.trades.length > tradeCap) {
         extra = '<button type="button" class="more-btn" data-more="trades">Load more (' + (state.trades.length - tradeCap) + " left)</button>";
       }
-      $("#trades").innerHTML = tradesHtml + extra;
+      $("#trades").innerHTML = tradesHtmlOf() + extra;
     }
     const actSlice = activity.slice(0, actCap);
-    const actHtml = activity.length
+    const actHtmlOf = () => activity.length
       ? actSlice.map(activityRow).join("")
       : emptyTrades(live
         ? { title: "No activity yet", body: "Real buys and sells will show here with dollar and percent P&L." }
@@ -2423,20 +2469,20 @@
       if (activity.length > actCap) {
         extra = '<button type="button" class="more-btn" data-more="activity">Load more (' + (activity.length - actCap) + " left)</button>";
       }
-      $("#activityFeed").innerHTML = actHtml + extra;
+      $("#activityFeed").innerHTML = actHtmlOf() + extra;
     }
 
     const agentHost = $("#agentCards");
-    agentHost.innerHTML = names.length
+    setHtml(agentHost, names.length
       ? names.map((n) => agentLine(n, agents[n])).join("")
-      : '<div class="sheet">' + emptyTrades({ title: "No agents yet", body: "Heartbeats from scanner and bots will show here." }) + '</div>';
+      : '<div class="sheet">' + emptyTrades({ title: "No agents yet", body: "Heartbeats from scanner and bots will show here." }) + '</div>');
     const allBtn = document.querySelector('[data-restart="all"]');
     if (allBtn && !(restartUi.all && restartUi.all.until > Date.now())) {
       allBtn.classList.toggle("need", problems.length > 0);
     }
 
     const settings = s.settings && typeof s.settings === "object" ? s.settings : {};
-    $("#settingsBox").textContent = JSON.stringify(settings, null, 2);
+    if ($("#settingsBox").closest(".tab.on") || !$("#settingsBox").textContent) setText($("#settingsBox"), JSON.stringify(settings, null, 2));
     if (s.signup_url) {
       const signup = safeUrl(s.signup_url);
       if (signup) $("#signup").href = signup;
@@ -2549,13 +2595,18 @@
     const urls = rawStateUrls(id);
     const found = [];
     let saw404 = 0;
-    for (let i = 0; i < urls.length; i++) {
+    /* v89: fetch the live-data copies in parallel (was one after another), newest wins.
+       The Pages copy (last url) only changes on app deploys, so it is a last resort. */
+    const primary = urls.slice(0, -1);
+    const results = await Promise.all(primary.map((u) => fetchJsonSilent(u).then((d) => ({ d: d }), (e) => ({ e: e }))));
+    results.forEach((r) => {
+      if (r.d && typeof r.d === "object") found.push(r.d);
+      else if (r.e && r.e.status === 404) saw404++;
+    });
+    if (!found.length) {
       try {
-        const data = await fetchJsonSilent(urls[i]);
-        if (!data || typeof data !== "object") continue;
-        found.push(data);
-        const age = Date.now() / 1000 - stateStamp(data);
-        if (stateStamp(data) && age < 20) break; // fresh enough; skip the other 8MB copies
+        const data = await fetchJsonSilent(urls[urls.length - 1]);
+        if (data && typeof data === "object") found.push(data);
       } catch (e) {
         if (e && e.status === 404) saw404++;
       }
@@ -2625,9 +2676,19 @@
           }
           throw new Error("no reachable state");
         }
-        state.data = got.data;
-        // Overlay the newest 5s live snapshot (it is usually fresher than state.json).
-        if (window.BuddyLive && BuddyLive.snap()) state.data = BuddyLive.merge(state.data, BuddyLive.snap());
+        /* v89: a GitHub CDN hiccup can leave only an older copy reachable (the Pages copy is
+           days old). Never step the full state back in time; keep what we have + live. */
+        const gotTs = stateStamp(got.data);
+        // Stale copy (CDN hiccup): try the fresh one again in ~5s instead of 60s.
+        if (gotTs && Date.now() / 1000 - gotTs > 300) state._lastFullLoad = Date.now() - 55000;
+        if (state.data && state._fullTs && gotTs && gotTs < state._fullTs) {
+          if (window.BuddyLive && BuddyLive.snap()) state.data = BuddyLive.merge(state.data, BuddyLive.snap());
+        } else {
+          state.data = got.data;
+          state._fullTs = gotTs || state._fullTs || 0;
+          // Overlay the newest live snapshot (it is usually fresher than state.json).
+          if (window.BuddyLive && BuddyLive.snap()) state.data = BuddyLive.merge(state.data, BuddyLive.snap());
+        }
         startLive(target.id);
       }
       state.fixture = target.kind === "fixture";
@@ -2665,7 +2726,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v87"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v89"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });
       BuddySettings.hooks.openKeys = () => {
@@ -2689,7 +2750,7 @@
         if (sent) {
           showToast("Adaptive conviction → " + level.charAt(0).toUpperCase() + level.slice(1) + " · retrains now", false);
           if (state.data) render();
-          window.setTimeout(load, 1500);
+          loadSoon(1500);
         } else BuddyAdaptive.clearPending();
       } catch (err) {
         BuddyAdaptive.clearPending();
@@ -2976,7 +3037,7 @@
             if (window.BuddyMarks && samples.length > BuddyMarks.MAX_SAMPLES) samples.shift();
           }
         });
-        render();
+        scheduleRender();
       },
       onStatus: setLiveDot,
       onAck: (ack, pend) => {
@@ -2990,7 +3051,7 @@
         }
         showToast(msg, false);
         if (state.data) render();
-        window.setTimeout(load, 800);
+        loadSoon(1200);
       }
     });
   }
@@ -3019,12 +3080,15 @@
     const live = window.BuddyLive && BuddyLive.status() === "live";
     const snap = window.BuddyLive && BuddyLive.snap ? BuddyLive.snap() : null;
     const snapAge = snap && snap.ts ? (Date.now() / 1000 - Number(snap.ts)) : 1e9;
+    /* v89: onSnap already merges + renders each tick. Here we only keep ages/clocks moving
+       when the stream is quiet, and refetch the published file far less often:
+       60s when live (it is only republished every ~60s), 5s while the stream is down. */
+    if (state.data && Date.now() - lastRenderAt > 1500) scheduleRender(0);
+    const sinceFull = Date.now() - (state._lastFullLoad || 0);
     if (state.data && (live || (snap && snapAge < 60))) {
-      if (snap) {
-        state.data = BuddyLive.merge(state.data, snap);
-        render();
-      }
-      if (Date.now() - (state._lastFullLoad || 0) < 30000) return;
+      if (sinceFull < 60000) return;
+    } else if (state.data && sinceFull < 5000) {
+      return;
     }
     state._lastFullLoad = Date.now();
     load();

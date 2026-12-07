@@ -207,12 +207,11 @@
     var by = sc.y(ref);
     var svg = host.querySelector("svg");
     if (!svg) {
-      host.innerHTML =
-        '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+      put(host, '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' +
         '<defs><linearGradient id="cpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sp-s0"/><stop offset="1" class="sp-s1"/></linearGradient>' +
         '<filter id="cpGlow" filterUnits="userSpaceOnUse" x="-20" y="-20" width="' + (W + 40) + '" height="' + (H + 40) + '"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
         '<line class="sp-base" x1="0" x2="' + W + '"/><path class="sp-area" fill="url(#cpFill)"/><path class="sp-line" fill="none" filter="url(#cpGlow)"/></svg>' +
-        '<span class="sp-dot"><i></i></span><span class="sp-cross" hidden></span><span class="sp-tip" hidden></span>';
+        '<span class="sp-dot"><i></i></span><span class="sp-cross" hidden></span><span class="sp-tip" hidden></span>');
       svg = host.querySelector("svg");
     }
     host.style.setProperty("--sp", color);
@@ -494,7 +493,7 @@
     if (meta) meta.textContent = bits.join(" · ");
     if (!body) return;
     if (!c || (!n && !(c.scan && (c.scan.added || []).length) && !(c.scan && (c.scan.dropped || []).length))) {
-      body.innerHTML = '<p class="copy-empty">Nothing to show yet. New winners will appear here when the engine qualifies them, and wallets that stop winning will be listed as dropped.</p>';
+      put(body, '<p class="copy-empty">Nothing to show yet. New winners will appear here when the engine qualifies them, and wallets that stop winning will be listed as dropped.</p>');
       return;
     }
     function evList(items, cls, label) {
@@ -506,9 +505,9 @@
           '<span class="cpw-ago">' + esc(ago(e.ts) || "") + "</span></div>";
       }).join("");
     }
-    body.innerHTML = evList((c.scan && c.scan.added) || [], "add", "Newly added winners") +
+    put(body, evList((c.scan && c.scan.added) || [], "add", "Newly added winners") +
       evList((c.scan && c.scan.dropped) || [], "drop", "Dropped wallets") ||
-      '<p class="copy-empty">Watching ' + n + " wallet" + (n === 1 ? "" : "s") + ". No adds or drops recorded yet.</p>";
+      '<p class="copy-empty">Watching ' + n + " wallet" + (n === 1 ? "" : "s") + ". No adds or drops recorded yet.</p>");
   }
 
   function walletRow(w) {
@@ -528,11 +527,11 @@
     if (count) count.textContent = rows.length ? String(rows.length) : "";
     if (!list) return;
     if (!rows.length) {
-      list.innerHTML = '<p class="copy-empty">No tracked wallets yet. The list stays empty until the engine qualifies a wallet from live trades.</p>';
+      put(list, '<p class="copy-empty">No tracked wallets yet. The list stays empty until the engine qualifies a wallet from live trades.</p>');
       return;
     }
-    list.innerHTML = '<div class="cpw-head"><span>Wallet</span><span>Status</span><span>Win</span><span>Trades</span><span>PnL</span><span>Avg hold</span></div>' +
-      rows.map(walletRow).join("");
+    put(list, '<div class="cpw-head"><span>Wallet</span><span>Status</span><span>Win</span><span>Trades</span><span>PnL</span><span>Avg hold</span></div>' +
+      rows.map(walletRow).join(""));
   }
 
   function tradeRow(t, closed) {
@@ -554,10 +553,10 @@
     if (count) count.textContent = rows.length ? String(rows.length) : "";
     if (!el) return;
     if (!rows.length) {
-      el.innerHTML = '<p class="copy-empty">No open copied trades.</p>';
+      put(el, '<p class="copy-empty">No open copied trades.</p>');
       return;
     }
-    el.innerHTML = rows.map(function (t) { return tradeRow(t, false); }).join("");
+    put(el, rows.map(function (t) { return tradeRow(t, false); }).join(""));
   }
 
   function renderClosed(c) {
@@ -566,10 +565,10 @@
     if (count) count.textContent = rows.length ? String(rows.length) : "";
     if (!el) return;
     if (!rows.length) {
-      el.innerHTML = '<p class="copy-empty">No closed copy trades yet. Each row will show the wallet that triggered the copy and the delay between their fill and ours.</p>';
+      put(el, '<p class="copy-empty">No closed copy trades yet. Each row will show the wallet that triggered the copy and the delay between their fill and ours.</p>');
       return;
     }
-    el.innerHTML = rows.map(function (t) { return tradeRow(t, true); }).join("");
+    put(el, rows.map(function (t) { return tradeRow(t, true); }).join(""));
   }
 
   function stat(label, value, cls) {
@@ -580,17 +579,16 @@
     if (!el) return;
     var a = (c && c.analytics) || {};
     if (!c || !(a.trades || c.wins || c.losses)) {
-      el.innerHTML = stat("Win rate", "—") + stat("Avg delay", "—") + stat("Avg hold", "—") +
-        stat("Wins", "—") + stat("Losses", "—") + stat("Profit factor", "—");
+      put(el, stat("Win rate", "—") + stat("Avg delay", "—") + stat("Avg hold", "—") +
+        stat("Wins", "—") + stat("Losses", "—") + stat("Profit factor", "—"));
       return;
     }
-    el.innerHTML =
-      stat("Win rate", wr(a.win_rate), toneClass((a.win_rate || 0) - 0.5)) +
+    put(el, stat("Win rate", wr(a.win_rate), toneClass((a.win_rate || 0) - 0.5)) +
       stat("Avg delay", delay(a.avg_delay_s)) +
       stat("Avg hold", hold(a.avg_hold_s)) +
       stat("Wins", a.wins != null ? String(a.wins) : "—", "up") +
       stat("Losses", a.losses != null ? String(a.losses) : "—", "down") +
-      stat("Profit factor", a.profit_factor != null ? String(a.profit_factor) : "—");
+      stat("Profit factor", a.profit_factor != null ? String(a.profit_factor) : "—"));
   }
 
   function renderNote(c) {
@@ -600,6 +598,8 @@
     else { el.hidden = true; el.textContent = ""; }
   }
 
+  /* v89: skip DOM writes when the markup did not change */
+  function put(el, html) { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } }
   function render(s) {
     last = s || last;
     var c = wc(last);

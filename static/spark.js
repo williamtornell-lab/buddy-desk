@@ -389,6 +389,8 @@
     var grow = pl && nl && prev.pts.length && series.pts.length >= 2 && nl.ts > pl.ts && prev.since === series.since;
     if (st.anim) cancelAnimationFrame(st.anim);
     if (!grow) { draw(series); return; }
+    /* v89: value unchanged (only the clock moved) → one draw, no 800ms tween every second */
+    if (Math.abs((nl.v || 0) - (pl.v || 0)) < 1e-6) { draw(series); return; }
     var from = series.pts[series.pts.length - 2] || pl;
     var t0 = performance.now(), dur = 800;
     (function step(now) {

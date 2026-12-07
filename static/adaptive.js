@@ -53,15 +53,15 @@
         '<span class="ad-tot ' + cls(p.total_usd) + '">' + (n ? money(p.total_usd) : "—") + "</span></div>";
     }).join("");
     var t = a.test || {};
-    $("#adaptiveTest").innerHTML = rows + '<p class="ad-note">Fair test: learns from the older ' + (num(t.train_coins) || 0) +
-      " coins, trades the newest " + (num(t.test_coins) || 0) + " it never saw ($5, one per coin, fees in). Trades only if ≥5 tests, positive avg and total.</p>";
+    __put($("#adaptiveTest"), rows + '<p class="ad-note">Fair test: learns from the older ' + (num(t.train_coins) || 0) +
+      " coins, trades the newest " + (num(t.test_coins) || 0) + " it never saw ($5, one per coin, fees in). Trades only if ≥5 tests, positive avg and total.</p>");
     var conv = a.conviction || "normal";
     if (view.pending && (view.pending === conv || Date.now() - view.pendingAt > 90000)) view.pending = null;
     var shown = view.pending || conv;
-    $("#adaptiveConv").innerHTML = LEVELS.map(function (l) {
+    __put($("#adaptiveConv"), LEVELS.map(function (l) {
       return '<button type="button" class="ad-conv' + (l[0] === shown ? " on" : "") + '" data-adaptive-conv="' + l[0] + '"' +
         (view.pending ? " disabled" : "") + ' aria-pressed="' + (l[0] === conv) + '" title="' + esc(l[2]) + '">' + l[1] + "</button>";
-    }).join("");
+    }).join(""));
     var lv = LEVELS.filter(function (l) { return l[0] === shown; })[0] || LEVELS[1];
     var cands = Array.isArray(a.candidates) ? a.candidates : [];
     var ch = '<p class="ad-note">' + esc(lv[1]) + ": buys when similar setups had " + esc(lv[2]) + " · $" + ((a.cfg && a.cfg.buy_usd) || 20) + " a trade · max " + ((a.cfg && a.cfg.max_open) || 5) + " open</p>";
@@ -74,7 +74,7 @@
     } else {
       ch += '<p class="ad-note">' + (num(a.live_candidates) || 0) + " coins fit right now (under 6 h, $8k+ liquidity)" + (d.resolved >= 40 ? "." : " · needs 40+ finished setups to score.") + "</p>";
     }
-    $("#adaptiveCands").innerHTML = ch;
+    __put($("#adaptiveCands"), ch);
   }
 
   function onClick(e) {

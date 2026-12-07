@@ -316,11 +316,11 @@
     $("#styleActive").textContent = view.pending ? "Switching…" : "";
     $("#styleActive").className = "style-active" + (view.pending ? " pending" : "");
     var seg = $("#styleSeg");
-    seg.innerHTML = list.map(function (m) {
+    __put(seg, list.map(function (m) {
       var cls = (m.name === shown.name ? " on" : "") + (m.name === activeName ? " live" : "");
       return '<button type="button" class="' + cls.trim() + '" data-style="' + esc(m.name) + '" aria-pressed="' + (m.name === shown.name) + '"' +
         ' title="' + esc(m.label) + '">' + esc(shortLabel(m)) + "</button>";
-    }).join("");
+    }).join(""));
     var rows = ruleRows(shown.rules);
     var isActive = shown.name === activeName;
     var line = keyLine(shown) || shown.label;
@@ -352,7 +352,7 @@
           '><span class="cr-knob"></span></button></div>';
       }).join("") + "</div>";
     }
-    $("#styleBody").innerHTML = html;
+    __put($("#styleBody"), html);
   }
 
   function subTag(t) {

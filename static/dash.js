@@ -82,6 +82,7 @@
   function logoTag(item, cls) {
     var letter = Array.from(cleanSym((item && (item.symbol || item.name)) || "?") || "?")[0] || "?";
     var src = (item && item.logo) || "";
+    if (src && root.buddyThumb) src = root.buddyThumb(src);
     var extra = cls ? " " + cls : "";
     if (src) {
       return '<span class="pipe-logo' + extra + '"><img src="' + esc(src) + '" alt="" onerror="this.parentNode.classList.add(\'no-img\');this.remove()"/><i>' + esc(letter) + "</i></span>";
@@ -197,7 +198,7 @@
   /* ---------- ticker removed in v78; keep the hook ---------- */
   function renderTicker(s, live) {
     var host = $("#ticker");
-    if (host) { host.hidden = true; host.innerHTML = ""; }
+    if (host) { host.hidden = true; __put(host, ""); }
     return;
   }
 
@@ -541,12 +542,12 @@
       var title = card.querySelector(".pipe-title");
       if (title) title.textContent = titleText;
       var cnt = card.querySelector(".pipe-counts");
-      if (cnt) cnt.innerHTML = countsHtml;
+      if (cnt) __put(cnt, countsHtml);
       var host = card.querySelector(".pipe");
       if (!host) return;
       if (!host.querySelector(".pipe-row")) {
         host.className = "pipe";
-        host.innerHTML = STAGES.map(function (row) {
+        __put(host, STAGES.map(function (row) {
           return '<div class="pipe-row" data-stage="' + row.key + '">' +
             '<div class="pipe-left">' +
               '<span class="pipe-icon" style="--pipe-c:' + row.color + '">' +
@@ -557,7 +558,7 @@
             '<div class="pipe-events" aria-live="polite"></div>' +
             '<span class="pipe-count c-' + row.key + '"></span>' +
           "</div>";
-        }).join("");
+        }).join(""));
       }
       var tradedEl = card.querySelector(".pipe-traded");
       var tradedKey = (card.id || "card") + ":traded";
@@ -595,13 +596,13 @@
           if (reduceMotion || first) {
             if (slot._fadeTimer) { clearTimeout(slot._fadeTimer); slot._fadeTimer = null; }
             slot.classList.remove("pipe-swap-out", "pipe-swap-in");
-            slot.innerHTML = html;
+            __put(slot, html);
           } else {
             if (slot._fadeTimer) clearTimeout(slot._fadeTimer);
             slot.classList.remove("pipe-swap-in");
             slot.classList.add("pipe-swap-out");
             slot._fadeTimer = setTimeout(function () {
-              slot.innerHTML = html;
+              __put(slot, html);
               slot.classList.remove("pipe-swap-out");
               slot.classList.add("pipe-swap-in");
               slot._fadeTimer = null;
@@ -723,7 +724,7 @@
       liveEl.textContent = st === "live" ? "live" : "fallback";
       liveEl.className = "lg-live " + (st === "live" ? "on" : "fb");
     }
-    if (!prepared.length) { host.innerHTML = ""; return; }
+    if (!prepared.length) { __put(host, ""); return; }
     var killed = $("#loggerKilled");
     if (killed) {
       var n = ((s.dashboard || {}).killed);
@@ -751,7 +752,7 @@
         el.className = "lg-row tone-" + r.tone;
         el.setAttribute("data-id", r.id);
         if (r.mint) el.setAttribute("data-mint", r.mint);
-        el.innerHTML = '<span class="lg-time">' + esc(hm(r.ts)) + '</span><span class="lg-body">' + esc(r.body) + "</span>";
+        __put(el, '<span class="lg-time">' + esc(hm(r.ts)) + '</span><span class="lg-body">' + esc(r.body) + "</span>");
         if (hadRows && !logSeen[r.id] && !reduceMotion) {
           el.classList.add("lg-in");
           (function (node) { setTimeout(function () { node.classList.remove("lg-in"); }, 450); })(el);
@@ -803,14 +804,14 @@
       card.appendChild(target);
     }
     target.className = "died-bars kr-list";
-    target.innerHTML = list.map(function (r) {
+    __put(target, list.map(function (r) {
       var w = Math.max(6, Math.round(100 * (r.count || 0) / max));
       var n = Number(r.count || 0).toLocaleString("en-US");
       return '<div class="died-row">' +
         '<span class="died-label">' + esc(r.reason || "Unknown") + "</span>" +
         '<span class="died-n">' + esc(n) + "</span>" +
         '<span class="died-fill" style="width:' + w + '%"></span></div>';
-    }).join("");
+    }).join(""));
   }
 
   function render(s, perf, live) {

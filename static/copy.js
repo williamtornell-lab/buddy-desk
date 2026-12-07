@@ -84,12 +84,12 @@
       ? "Last copy · " + (last.name || "") + " · @" + last.trader + " · " + ago(last.ts)
       : "No copies yet";
     var list = Array.isArray(c.traders) ? c.traders : [];
-    $("#copyList").innerHTML = list.map(function (t, i) {
+    __put($("#copyList"), list.map(function (t, i) {
       var p = t.pnl || {};
       var best = num(p["24h"]) != null ? k(p["24h"]) : (num(p["7d"]) != null ? k(p["7d"]) : k(p["30d"]));
       return '<div class="cp-row"><span class="cp-rank">' + (i + 1) + '</span><span class="cp-h">@' + esc(t.handle) +
         '</span><span class="cp-f">' + kn(t.followers) + '</span><span class="cp-p up">' + esc(best) + "</span></div>";
-    }).join("");
+    }).join(""));
   }
 
   function renderLessons(s) {
@@ -131,7 +131,7 @@
     if (sug.length) {
       html += '<p class="ls-sub">Suggested for you</p><ul class="ls-list">' + sug.slice(0, 3).map(function (t) { return '<li class="sug">' + esc(t) + "</li>"; }).join("") + "</ul>";
     }
-    $("#lessonsBody").innerHTML = html;
+    __put($("#lessonsBody"), html);
   }
 
   function render(s) {
