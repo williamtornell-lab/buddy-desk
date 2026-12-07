@@ -928,6 +928,19 @@
   }
 
   const logoCache = new Map(); // mint -> imageUrl ("" = failed)
+  // Dec 7: persist found logos across app opens (was ~130 DexScreener lookups per open).
+  const LOGO_LS = "buddyLogos1";
+  try { const o = JSON.parse(localStorage.getItem(LOGO_LS) || "{}"); Object.keys(o).forEach((k) => { if (o[k]) logoCache.set(k, o[k]); }); } catch (_) {}
+  let logoSaveT = 0;
+  const _logoSet = logoCache.set.bind(logoCache);
+  logoCache.set = (k, v) => {
+    const r = _logoSet(k, v);
+    if (v && !logoSaveT) logoSaveT = setTimeout(() => {
+      logoSaveT = 0;
+      try { const o = {}; let n = 0; Array.from(logoCache.entries()).reverse().forEach(([a, b]) => { if (b && n < 500) { o[a] = b; n++; } }); localStorage.setItem(LOGO_LS, JSON.stringify(o)); } catch (_) {}
+    }, 3000);
+    return r;
+  };
   const logoInflight = new Map();
 
   function logoLetter(symbol, name) {
@@ -2726,7 +2739,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v89"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v90"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });
       BuddySettings.hooks.openKeys = () => {
