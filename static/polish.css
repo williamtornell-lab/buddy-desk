@@ -69,3 +69,9 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* v91: the Copy "Idle · waiting for the next wallet event" title (17px, nowrap) was wider than the
+   screen, which widened the whole page to 402px on a 390px phone (sideways wiggle, shifted taps). */
+#copyScanTitle { white-space: normal; min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.25; }
+#copyRoot, #copyRoot .dash-head { min-width: 0; max-width: 100%; }
+#copyRoot { overflow-x: clip; }

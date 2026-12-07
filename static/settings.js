@@ -39,7 +39,7 @@
 
   function sw(key, on, label, sub, extra) {
     var p = pend[key];
-    if (p && (p.on === on || Date.now() - p.at > 90000)) { delete pend[key]; p = null; }
+    if (p && (p.on === on || Date.now() - p.at > 20000)) { delete pend[key]; p = null; }
     var shown = p ? p.on : on;
     var subTxt = p ? "Sending…" : sub;
     return '<div class="set-row"><div class="set-txt"><span class="set-name">' + esc(label) + "</span>" +
@@ -453,5 +453,5 @@
     return false;
   }
 
-  root.BuddySettings = { render: render, onClick: onClick, onInput: onInput, hooks: hooks, renderHomePreset: renderHomePreset, onHomeClick: onHomeClick };
+  root.BuddySettings = { clearPending: function () { pend = {}; }, render: render, onClick: onClick, onInput: onInput, hooks: hooks, renderHomePreset: renderHomePreset, onHomeClick: onHomeClick };
 })(typeof window !== "undefined" ? window : globalThis);

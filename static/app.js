@@ -1523,7 +1523,7 @@
         const longWait = sellWait || deskWait;
         /* v89: agent restarts ack after the agent is respawned (a few seconds) */
         const midWait = lowBody.indexOf("restart:") === 0;
-        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: longWait ? 45000 : (midWait ? 9000 : 5000), attempts: longWait ? 2 : (midWait ? 2 : 4) });
+        const res = await BuddyLive.sendCmdReliable(body, toastMeta || {}, { timeoutMs: sellWait ? 45000 : (deskWait ? 3500 : (midWait ? 9000 : 3500)), attempts: sellWait ? 2 : (deskWait ? 4 : (midWait ? 2 : 4)) });
         mqttOk = !!(res && res.ok);
         cid = res && res.cid;
         if (res && res.ack) lastPostAck = res.ack;
@@ -1567,7 +1567,9 @@
       const longWait = lowBody.indexOf("sell:") === 0 || lowBody.indexOf("desk:") === 0 || lowBody.indexOf("desk ") === 0;
       const midWait = lowBody.indexOf("restart:") === 0;
       /* v89: other commands get 22s (was 7s): 4 tries × 5s ack wait never fit in 7s */
-      return await withTimeout(work, longWait ? 100000 : (midWait ? 25000 : 22000), "timeout");
+      /* v91: desk acks arrive in ~0.5s; retry the same cid every 3.5s, give up (loudly) after ~25s */
+      const sellOnly = lowBody.indexOf("sell:") === 0;
+      return await withTimeout(work, sellOnly ? 100000 : (longWait ? 28000 : (midWait ? 25000 : 22000)), "timeout");
     } catch (err) {
       if (String(err && err.message || err).indexOf("timeout") >= 0) {
         showToast("No reply — try again", false);
@@ -1601,12 +1603,22 @@
       if (action.type === "cmd") {
         if (typeof action.after === "function") action.after();
         if (state.data) render();
-        let sent = 0;
+        let sent = 0, failed = 0;
+        lastPostAcked = false;
         for (const c of action.cmds || []) {
           // postDesk shows "Sending…", retries until cmd_ack; onAck toasts the desk reply.
-          if (await postDesk(c, { toast: action.toast || "Desk got it" })) sent += 1;
+          try { if (await postDesk(c, { toast: action.toast || "Desk got it" })) sent += 1; else failed += 1; } catch (e) { failed += 1; }
           if ((action.cmds || []).length > 1) await new Promise((r) => setTimeout(r, 350));
         }
+        /* v91: never a silent or stuck "Sending…": say what happened and drop the optimistic state */
+        if (failed && !sent) {
+          if (window.BuddySettings && BuddySettings.clearPending) BuddySettings.clearPending();
+          showToast("⚠️ Desk did not answer · nothing changed · tap again", false);
+          if (state.data) render();
+          loadSoon(300);
+          return;
+        }
+        if (sent && !lastPostAcked) showToast("Sent · waiting for the desk to confirm", false);
         if (sent && state.data) render();
         if (sent) loadSoon(1200);
         return;
@@ -2739,7 +2751,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v90"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v91"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });
       BuddySettings.hooks.openKeys = () => {
