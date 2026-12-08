@@ -40,8 +40,8 @@
     return (n > 0 ? "+$" : n < 0 ? "−$" : "$") + a;
   }
   function pct(v) {
+    /* Dec 8: pnl_pct is always a percent (copy ledger and desk). No magnitude guess. */
     var n = num(v); if (n == null) return "—";
-    if (Math.abs(n) <= 1.5) n = n * 100;
     var s = (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(Math.abs(n) >= 10 ? 1 : 2) + "%";
     return s;
   }
