@@ -340,16 +340,20 @@
     if (isActive && shown.name === "scalping" && subs && typeof subs === "object") {
       html += '<div class="sub-rows">' + ["quick", "runner", "moonshot"].filter(function (k) { return subs[k]; }).map(function (k) {
         var b = subs[k];
-        var on = !!b.enabled;
-        var p = subPending[k];
-        if (p && (p.on === on || Date.now() - p.at > 90000)) { delete subPending[k]; p = null; }
+        var locked = !!(b.locked || k === "runner");
+        var on = !locked && !!b.enabled;
+        var p = locked ? null : subPending[k];
+        if (p && (p.on === on || Date.now() - p.at > 20000)) { delete subPending[k]; p = null; }
         var shownOn = p ? p.on : on;
         var openN = Number(b.open) || 0;
-        return '<div class="sub-row"><span class="sub-name">' + esc(b.label || k) + '<span class="sub-line"> · ' + esc(b.line || "") + "</span></span>" +
+        return '<div class="sub-row' + (locked ? " locked" : "") + '"><span class="sub-name">' + esc(b.label || k) +
+          (locked ? '<span class="set-lock"> Locked</span>' : "") +
+          '<span class="sub-line"> · ' + esc(locked ? "Locked off" : (b.line || "")) + "</span></span>" +
           (shownOn && openN ? '<span class="sub-open">' + openN + " open</span>" : "") +
-          '<button type="button" class="cr-switch mini' + (shownOn ? " on" : "") + (p ? " busy" : "") + '" role="switch" aria-checked="' + on + '"' +
-          ' aria-label="' + esc(b.label || k) + '" data-sub="' + esc(k) + '" data-sub-on="' + (on ? "1" : "0") + '"' + (p ? " disabled" : "") +
-          '><span class="cr-knob"></span></button></div>';
+          '<button type="button" class="cr-switch mini' + (shownOn ? " on" : "") + (locked ? " locked" : "") + (p ? " busy" : "") +
+          '" role="switch" aria-checked="' + on + '"' + (locked ? ' aria-disabled="true" data-locked="1"' : "") +
+          ' aria-label="' + esc((b.label || k) + (locked ? " is locked off" : "")) + '" data-sub="' + esc(k) + '" data-sub-on="' + (on ? "1" : "0") + '"' +
+          (p ? " disabled" : "") + '><span class="cr-knob"></span></button></div>';
       }).join("") + "</div>";
     }
     __put($("#styleBody"), html);
@@ -368,6 +372,12 @@
   function onClick(e, s) {
     var sw = e.target.closest("[data-sub]");
     if (sw) {
+      if (sw.getAttribute("data-locked") === "1" || sw.getAttribute("data-sub") === "runner") {
+        var nm = sw.getAttribute("data-sub") || "Runner";
+        nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+        if (hooks.toast) hooks.toast(nm + " is locked off");
+        return true;
+      }
       if (!sw.disabled && hooks.requestSub) hooks.requestSub({ sub: sw.getAttribute("data-sub"), on: sw.getAttribute("data-sub-on") !== "1" });
       return true;
     }

@@ -1643,9 +1643,15 @@
       }
       if (action.type === "scalp") {
         const sent = await postDesk("scalp:" + action.sub + ":" + (action.on ? "on" : "off"));
+        const ack = lastPostAck;
+        if (ack && ack.ok === false) {
+          showToast(ack.msg || "Could not change that bot", false);
+          if (state.data) render();
+          return;
+        }
         if (sent) {
           if (window.BuddyStyles && BuddyStyles.markSubPending) BuddyStyles.markSubPending(action.sub, action.on);
-          showToast((action.sub === "quick" ? "Quick" : action.sub === "runner" ? "Runner" : action.sub === "moonshot" ? "Moonshot" : action.sub) + (action.on ? " on" : " off"), false);
+          showToast((ack && ack.msg) || ((action.sub === "quick" ? "Quick" : action.sub === "runner" ? "Runner" : action.sub === "moonshot" ? "Moonshot" : action.sub) + (action.on ? " on" : " off")), false);
           if (state.data) render();
           loadSoon(1500);
         }
@@ -2757,8 +2763,9 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v92"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v93"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
+      BuddySettings.hooks.toast = (m) => showToast(m, false);
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });
       BuddySettings.hooks.openKeys = () => {
         const s = state.data || {};

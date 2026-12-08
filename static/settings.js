@@ -37,7 +37,15 @@
     return STEP[k] || 1;
   }
 
-  function sw(key, on, label, sub, extra) {
+  function sw(key, on, label, sub, extra, opts) {
+    opts = opts || {};
+    if (opts.locked) {
+      return '<div class="set-row locked"><div class="set-txt"><span class="set-name">' + esc(label) +
+        ' <span class="set-lock">Locked</span></span><span class="set-sub">' + esc(sub || "Locked off") +
+        '</span></div>' + (extra || "") +
+        '<button type="button" class="cr-switch locked" role="switch" aria-checked="false" aria-disabled="true" data-locked="1" data-set-sw="' +
+        esc(key) + '" data-on="0" aria-label="' + esc(label) + ' is locked off"><span class="cr-knob"></span></button></div>';
+    }
     var p = pend[key];
     if (p && (p.on === on || Date.now() - p.at > 20000)) { delete pend[key]; p = null; }
     var shown = p ? p.on : on;
@@ -85,11 +93,12 @@
     var rsubs = s.scalp_subs || {};
     body += '<p class="set-group">Bots</p>';
     body += sw("sub:all", !!rsubs.all_modes, "All modes on",
-      "Scalping, Quick, Runner and Moonshot can all buy, each with their own rules. REAL limits still cap size and exposure. Whale stays off.");
+      "Scalping, Quick and Moonshot can all buy, each with their own rules. Runner stays locked off. REAL limits still cap size and exposure. Whale stays off.");
     ["quick", "runner", "moonshot"].forEach(function (k) {
       if (!rsubs[k]) return;
-      body += sw("sub:" + k, !!rsubs[k].enabled, rsubs[k].label,
-        (rsubs[k].line || "") + " · real $3, shares max 5, rug guard");
+      var locked = !!(rsubs[k].locked || k === "runner");
+      body += sw("sub:" + k, !locked && !!rsubs[k].enabled, rsubs[k].label,
+        locked ? "Locked off" : ((rsubs[k].line || "") + " · real $3, shares max 5, rug guard"), "", { locked: locked });
     });
     body += '<div class="set-row"><div class="set-txt"><span class="set-name">Adaptive</span><span class="set-sub">Places real buys when Trading mode is Adaptive. Same $3 limits and rug guard.</span></div></div>';
     body += '<p class="set-group">Limits <span class="muted">max $' + (cap.per_trade_usd || 10) + " · $" + (cap.daily_loss_usd || 50) + " · $" + (cap.exposure_usd || 100) + "</span></p>";
@@ -241,9 +250,11 @@
       if (m.name === "scalping" && (subs.quick || subs.runner || subs.moonshot)) {
         body += '<p class="set-group">Scalp sub-bots</p>' +
           sw("sub:all", !!subs.all_modes, "All modes on",
-            "Scalping, Quick, Runner and Moonshot can all buy, each with their own rules. REAL limits still cap size and exposure. Whale stays off.") +
+            "Scalping, Quick and Moonshot can all buy, each with their own rules. Runner stays locked off. REAL limits still cap size and exposure. Whale stays off.") +
           ["quick", "runner", "moonshot"].filter(function (k) { return subs[k] && k !== "all_modes"; }).map(function (k) {
-            return sw("sub:" + k, !!subs[k].enabled, subs[k].label, subs[k].line);
+            var locked = !!(subs[k].locked || k === "runner");
+            return sw("sub:" + k, !locked && !!subs[k].enabled, subs[k].label,
+              locked ? "Locked off" : subs[k].line, "", { locked: locked });
           }).join("");
       }
       var bots = ds.bots || {};
@@ -320,7 +331,17 @@
     var t;
     if ((t = e.target.closest("[data-set-sw]"))) {
       var key = t.getAttribute("data-set-sw"), on = t.getAttribute("data-on") !== "1";
-      if (key.indexOf("sub:") === 0) { if (hooks.scalp) hooks.scalp({ sub: key.slice(4), on: on }); return true; }
+      if (key.indexOf("sub:") === 0) {
+        if (t.getAttribute("data-locked") === "1" || key === "sub:runner") {
+          var nm = key.slice(4);
+          nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+          if (hooks.toast) hooks.toast(nm + " is locked off");
+          else window.alert(nm + " is locked off");
+          return true;
+        }
+        if (hooks.scalp) hooks.scalp({ sub: key.slice(4), on: on });
+        return true;
+      }
       if (key === "real") {
         var rl = (s && s.real && s.real.limits) || {};
         ask({ title: on ? "Turn Real auto on?" : "Turn Real auto off?",

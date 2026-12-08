@@ -75,3 +75,8 @@ img { -webkit-user-drag: none; }
 #copyScanTitle { white-space: normal; min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.25; }
 #copyRoot, #copyRoot .dash-head { min-width: 0; max-width: 100%; }
 #copyRoot { overflow-x: clip; }
+
+/* v93: Runner (and any hard-off sub) looks locked, not switchable */
+.cr-switch.locked, .cr-switch.locked .cr-knob { opacity: .45; cursor: not-allowed; pointer-events: auto; filter: grayscale(1); }
+.set-row.locked .set-name, .sub-row.locked .sub-name { color: var(--muted, #9a9aa8); }
+.set-lock { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #9a9aa8); margin-left: 6px; }
