@@ -1293,10 +1293,31 @@
       '<span class="pct">' + esc(signedPct(pct)) + "</span></span>";
   }
 
+
+  let _sfCache = { key: null, set: new Set() };
+  function scalpFastMints() {
+    const rows = (state.data && (state.data.trades || [])) || [];
+    const pos = (state.data && (state.data.positions || [])) || [];
+    const key = rows.length + ":" + pos.length + ":" + ((rows[0] && rows[0].closed_at) || "");
+    if (_sfCache.key === key) return _sfCache.set;
+    const set = new Set();
+    rows.concat(pos).forEach((t) => {
+      if (t && typeof t.strategy === "string" && /(^|:)scalp_fast$/.test(t.strategy) && t.mint) set.add(String(t.mint).split("~")[0]);
+    });
+    _sfCache = { key, set };
+    return set;
+  }
+
   function activityRow(a) {
     const title = a.title || a.kind || "Activity";
     const detailBits = [];
-    if (a.detail && !/^real(_scalping)?$/i.test(String(a.detail))) detailBits.push(a.detail);
+    if (a.detail && !/^real(_scalping)?$/i.test(String(a.detail))) {
+      /* Dec 8: buy/sell activity for the PAPER scalp_fast tier carries detail "adaptive"
+         (risk/adaptive_agent store entry_context.paper_mode). Display it as "scalp fast". */
+      let d = a.detail;
+      if (String(d).toLowerCase() === "adaptive" && a.mint && scalpFastMints().has(String(a.mint).split("~")[0])) d = "scalp fast";
+      detailBits.push(d);
+    }
     const when = rel(a.ts);
     if (when) detailBits.push(when);
     const mint = a.mint ? esc(a.mint) : "";
@@ -2763,7 +2784,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v93"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v94"; /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.toast = (m) => showToast(m, false);
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });

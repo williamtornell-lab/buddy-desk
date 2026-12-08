@@ -206,8 +206,18 @@
   }
 
   /* Mode tag for a trade/position row, whatever the backend calls it. */
+  /* Dec 8: PAPER scalp_fast tier stores entry_context.paper_mode "adaptive" (it borrows the
+     adaptive profile). Its strategy is paper_mode:scalp_fast. Label it scalp_fast for display. */
+  function isScalpFast(t) {
+    if (!t) return false;
+    if (typeof t.strategy === "string" && /(^|:)scalp_fast$/.test(t.strategy)) return true;
+    var ctx = t.entry_context;
+    if (typeof ctx === "string") { try { ctx = JSON.parse(ctx); } catch (e) { ctx = null; } }
+    return !!(ctx && ctx.tier === "scalp_fast");
+  }
   function tradeModeName(t) {
     if (!t) return "";
+    if (isScalpFast(t)) return "scalp_fast";
     var v = t.trading_mode || t.paper_mode || t.trade_mode || t.style || t.mode_name || t.strategy_mode || "";
     if (!v && t.entry_context) {
       var ctx = t.entry_context;
@@ -238,7 +248,7 @@
       var list = modesOf(s);
       var m = null;
       for (var i = 0; i < list.length; i++) if (list[i].name === n) m = list[i];
-      var label = m ? shortLabel(m) : n.replace(/_/g, " ");
+      var label = n === "scalp_fast" ? "Scalp fast" : (m ? shortLabel(m) : n.replace(/_/g, " "));
       modeTag = '<span class="style-tag st-' + esc(n) + '">' + esc(label) + "</span>";
     }
     return modeTag + extra;
