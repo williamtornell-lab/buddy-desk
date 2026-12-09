@@ -36,7 +36,7 @@ window.buddyThumb = function (u) {
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/>
 <link rel="stylesheet" href="static/app.css?v=87"/>
-<link rel="stylesheet" href="static/polish.css?v=93"/>
+<link rel="stylesheet" href="static/polish.css?v=96"/>
 </head>
 <body>
 <div id="splash" class="splash" role="status" aria-live="polite" aria-label="Loading Buddy">
@@ -51,6 +51,18 @@ window.buddyThumb = function (u) {
 <div id="app" class="tone-flat desk-v76">
   <div id="demoBanner" class="demo-banner" hidden>Demo preview · sample data only</div>
   <header>
+    <!-- v96: combined PAPER total (desk PAPER balance + copy PAPER balance) at the very top. REAL wallet not included. -->
+    <section id="totalBar" class="total-bar flat" aria-label="Total PAPER money, desk plus copy">
+      <div class="total-bar-left">
+        <span class="total-bar-kicker">Total <span class="total-bar-tag">PAPER</span></span>
+        <span id="totalBal" class="total-bar-bal">—</span>
+      </div>
+      <div class="total-bar-right">
+        <span id="totalChg" class="total-bar-chg"></span>
+        <span id="totalVs" class="total-bar-vs"></span>
+      </div>
+      <p id="totalSplit" class="total-bar-split">Desk — · Copy —</p>
+    </section>
     <div class="brand-row">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">BD</span>
@@ -468,6 +480,6 @@ window.buddyThumb = function (u) {
 <script src="static/settings.js?v=93"></script>
 <script src="static/session.js?v=92"></script>
 <script src="static/copy_app.js?v=95"></script>
-  <script src="static/app.js?v=94"></script>
+  <script src="static/app.js?v=96"></script>
 </body>
 </html>

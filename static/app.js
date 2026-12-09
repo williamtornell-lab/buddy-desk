@@ -2160,6 +2160,45 @@
     return any ? sum : null;
   }
 
+  function renderTotalBar(s) {
+    const bar = $("#totalBar");
+    if (!bar) return;
+    const wc = s && s.wallet_copy && typeof s.wallet_copy === "object" ? s.wallet_copy : null;
+    const desk = num(s && s.balance);
+    const copy = wc ? num(wc.balance) : null;
+    let deskStart = num(s && s.paper_start_stack);
+    if (deskStart == null) deskStart = num(s && s.settings && s.settings.paper_start_stack);
+    const copyStart = wc ? num(wc.start_stack) : null;
+    const balEl = $("#totalBal"), chgEl = $("#totalChg"), splitEl = $("#totalSplit"), vsEl = $("#totalVs");
+    if (splitEl) splitEl.textContent = "Desk " + (desk != null ? money(desk) : "—") + " · Copy " + (copy != null ? money(copy) : "—");
+    if (desk == null || copy == null) {
+      if (balEl) balEl.textContent = "—";
+      if (chgEl) chgEl.textContent = "";
+      if (vsEl) vsEl.textContent = "";
+      bar.className = "total-bar flat";
+      return;
+    }
+    const total = desk + copy;
+    if (balEl) balEl.textContent = money(total);
+    if (deskStart == null || copyStart == null) {
+      if (chgEl) chgEl.textContent = "";
+      if (vsEl) vsEl.textContent = "";
+      bar.className = "total-bar flat";
+      return;
+    }
+    const start = deskStart + copyStart;
+    const usd = total - start;
+    const pct = start ? (usd / start) * 100 : null;
+    const tone = usd > 0.004 ? "up" : usd < -0.004 ? "down" : "flat";
+    bar.className = "total-bar " + tone;
+    if (chgEl) {
+      let t = signedMoney(usd);
+      if (pct != null) t += " (" + (pct > 0.005 ? "+" : pct < -0.005 ? "−" : "") + Math.abs(pct).toFixed(1) + "%)";
+      chgEl.textContent = t;
+      if (vsEl) vsEl.textContent = "vs " + money(start).replace(/\.00$/, "") + " start";
+    }
+  }
+
   function renderDesk(s) {
     const demo = isDemoPreview() || state.fixture || !!s.demo;
     document.body.classList.toggle("demo-mode", !!demo);
@@ -2290,6 +2329,9 @@
     if (window.BuddyCopyApp) {
       try { BuddyCopyApp.render(s); } catch (e) { /* copy view is optional */ }
     }
+    /* v96: Total PAPER = desk PAPER balance (state.balance) + copy PAPER balance (state.wallet_copy.balance),
+       vs combined start (paper_start_stack + wallet_copy.start_stack). REAL wallet is not included. */
+    try { renderTotalBar(s); } catch (eT) { /* total bar is optional */ }
     if (window.BuddySettings) {
       try {
         const prefsOn = !!(document.getElementById("prefs") && document.getElementById("prefs").classList.contains("on"));
@@ -2784,7 +2826,7 @@
       BuddyCopyApp.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
     }
     if (window.BuddySettings) {
-      BuddySettings.hooks.version = "app v94"; /* copy PAPER ledger balance in Copy mode */
+      BuddySettings.hooks.version = "app v96"; /* v96: Total PAPER (desk + copy) at top */ /* copy PAPER ledger balance in Copy mode */
       BuddySettings.hooks.confirm = (a) => openDeskConfirm(Object.assign({ type: "cmd" }, a));
       BuddySettings.hooks.toast = (m) => showToast(m, false);
       BuddySettings.hooks.scalp = (a) => openDeskConfirm({ type: "scalp", sub: a.sub, on: !!a.on });

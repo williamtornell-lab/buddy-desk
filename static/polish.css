@@ -80,3 +80,48 @@ img { -webkit-user-drag: none; }
 .cr-switch.locked, .cr-switch.locked .cr-knob { opacity: .45; cursor: not-allowed; pointer-events: auto; filter: grayscale(1); }
 .set-row.locked .set-name, .sub-row.locked .sub-name { color: var(--muted, #9a9aa8); }
 .set-lock { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #9a9aa8); margin-left: 6px; }
+
+/* v96: combined PAPER total (desk + copy) at the very top of the sticky header */
+.total-bar {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  margin: 0 0 10px;
+  padding: 7px 12px 7px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.07));
+  min-width: 0;
+}
+.total-bar-left { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.total-bar-right { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; text-align: right; }
+.total-bar-kicker {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 740; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted, #8e8e93);
+}
+.total-bar-tag { font-size: 9px; letter-spacing: 0.08em; padding: 0 5px; border-radius: 6px; border: 1px solid var(--line-strong, rgba(255,255,255,0.12)); }
+.total-bar-bal {
+  font-size: 30px; font-weight: 780; letter-spacing: -0.05em; line-height: 1.05;
+  font-variant-numeric: tabular-nums; color: var(--text, #f5f5f7); white-space: nowrap;
+}
+.total-bar-chg {
+  font-size: 15px; font-weight: 720; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.total-bar-vs { font-size: 11px; color: var(--muted, #8e8e93); white-space: nowrap; }
+.total-bar-vs:empty { display: none; }
+.total-bar-split {
+  grid-column: 1 / -1; grid-row: 2;
+  margin: 4px 0 0; padding-top: 5px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.07));
+  font-size: 12px; color: var(--muted, #8e8e93);
+  font-variant-numeric: tabular-nums;
+}
+.total-bar.up .total-bar-chg { color: var(--green, #30d158); }
+.total-bar.down .total-bar-chg { color: var(--red, #ff453a); }
+.total-bar.flat .total-bar-chg { color: var(--muted, #8e8e93); }
+@media (max-width: 340px) {
+  .total-bar-bal { font-size: 25px; }
+  .total-bar-chg { font-size: 13px; }
+}
